@@ -101,21 +101,17 @@ export default function DepositPage({ data, onDone }: { data: AppData; onDone: (
   return (
     <div className="card">
       <b>إيداع الرصيد</b>
-
       <div className="tabs flex gap-1 p-1 rounded-xl mt-3" style={{ background: '#0e1a0e' }}>
         {TABS.map(([m, label]) => (
           <button
             key={m}
             onClick={() => setMethod(m)}
-            className={`flex-1 py-2.5 rounded-lg font-extrabold text-xs transition-all ${
-              method === m ? 'bg-[#00c853] text-white' : 'text-gray-500'
-            }`}
+            className={`flex-1 py-2.5 rounded-lg font-extrabold text-xs transition-all ${method === m ? 'bg-[#00c853] text-white' : 'text-gray-500'}`}
           >
             {label}
           </button>
         ))}
       </div>
-
       {method === 'usdt' && (
         <div className="deposit-card" style={{ borderColor: '#26A17B' }}>
           <b>USDT TRC20</b>
@@ -124,22 +120,17 @@ export default function DepositPage({ data, onDone }: { data: AppData; onDone: (
           </div>
           <div className="flex gap-2 items-center" dir="ltr">
             <div className="addr copyable">{USDT_ADDR}</div>
-            <button
-              onClick={() => copyDepositLink(USDT_ADDR, 'رابط الإيداع')}
-              className="rounded-lg px-3 py-2 text-sm font-bold"
-              style={{ background: 'var(--green)', color: '#fff' }}
-            >
+            <button data-allow-copy onClick={() => copyDepositLink(USDT_ADDR, 'رابط الإيداع')} className="rounded-lg px-3 py-2 text-sm font-bold" style={{ background: 'var(--green)', color: '#fff' }}>
               نسخ
             </button>
           </div>
           <label className="label">مبلغ USDT المُرسل</label>
           <input className="inp" type="number" inputMode="decimal" placeholder="مثال: 100" value={usdtAmt} onChange={(e) => setUsdtAmt(e.target.value)} />
           <button onClick={submitUsdt} disabled={busy} className="btn btn-green mt-3">
-            أرسلت، طلب إضافة الرصيد
+            إضافة رصيد
           </button>
         </div>
       )}
-
       {method === 'sham' && (
         <div className="deposit-card" style={{ borderColor: 'var(--gold)' }}>
           <b className="text-gold">شام كاش</b>
@@ -148,22 +139,17 @@ export default function DepositPage({ data, onDone }: { data: AppData; onDone: (
           </div>
           <div className="flex gap-2 items-center" dir="ltr">
             <div className="addr copyable" style={{ color: 'var(--gold)', borderColor: 'var(--gold)' }}>{SHAM_ID}</div>
-            <button
-              onClick={() => copyDepositLink(SHAM_ID, 'رابط الإيداع')}
-              className="rounded-lg px-3 py-2 text-sm font-bold"
-              style={{ background: 'var(--gold)', color: '#000' }}
-            >
+            <button data-allow-copy onClick={() => copyDepositLink(SHAM_ID, 'رابط الإيداع')} className="rounded-lg px-3 py-2 text-sm font-bold" style={{ background: 'var(--gold)', color: '#000' }}>
               نسخ
             </button>
           </div>
           <label className="label">مبلغ USD المُرسل</label>
           <input className="inp" type="number" inputMode="decimal" placeholder="مثال: 50" value={shamAmt} onChange={(e) => setShamAmt(e.target.value)} />
           <button onClick={submitSham} disabled={busy} className="btn btn-gold mt-3">
-            أرسلت، طلب إضافة الرصيد
+            إضافة رصيد
           </button>
         </div>
       )}
-
       {method === 'bank' && (
         <div className="deposit-card" style={{ borderColor: '#0052FF' }}>
           <b className="flex items-center justify-center gap-2">
@@ -171,17 +157,16 @@ export default function DepositPage({ data, onDone }: { data: AppData; onDone: (
             حوالة بنكية
           </b>
           <p className="text-[11px] text-gray-400 mt-2 leading-relaxed">
-            حوّل المبلغ إلى حساب الشركة البنكي وأدخل بيانات حوالتك، وسيُضاف الرصيد
-            بعد التحقق من التحويل.
+            حوّل المبلغ إلى حساب الشركة البنكي وأدخل بيانات حوالتك، وسيُضاف الرصيد بعد التحقق من التحويل.
           </p>
           <label className="label">مبلغ USD المُحوّل</label>
           <input className="inp" type="number" inputMode="decimal" placeholder="مثال: 200" value={bankAmt} onChange={(e) => setBankAmt(e.target.value)} />
           <BankFields value={bank} onChange={setBank} />
           <button onClick={submitBank} disabled={busy} className="btn mt-3" style={{ background: '#0052FF', color: '#fff' }}>
-            أرسلت، طلب إضافة الرصيد
+            إضافة رصيد
           </button>
         </div>
       )}
     </div>
   );
-}
+          }
