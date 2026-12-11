@@ -20,6 +20,7 @@ export default function AccountPage({ data, onDone }: { data: AppData; onDone: (
   const [email, setEmail] = useState('');
   const [savingName, setSavingName] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [previews, setPreviews] = useState<Partial<Record<UploadField, string>>>({});
   const [resetEmail, setResetEmail] = useState('');
   const [showReset, setShowReset] = useState(false);
   const [busyReset, setBusyReset] = useState(false);
@@ -53,6 +54,16 @@ export default function AccountPage({ data, onDone }: { data: AppData; onDone: (
     }
     toast('تم حفظ الاسم');
     onDone();
+  };
+
+  const onPick = (field: UploadField, file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => setPreviews(prev => ({ ...prev, [field]: e.target?.result as string }));
+    reader.readAsDataURL(file);
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    if (inputs.current[field]) inputs.current[field]!.files = dt.files;
   };
 
   const upload = async (field: UploadField, file: File) => {
@@ -94,7 +105,6 @@ export default function AccountPage({ data, onDone }: { data: AppData; onDone: (
       toast('يجب اختيار الملفات الثلاثة كاملة قبل الرفع', 'error');
       return;
     }
-
     setUploading(true);
     const paths: Partial<Record<UploadField, string>> = {};
     for (const field of UPLOAD_FIELDS) {
@@ -105,7 +115,6 @@ export default function AccountPage({ data, onDone }: { data: AppData; onDone: (
       }
       paths[field] = path;
     }
-
     const existing = await getExistingPaths();
     const payload = {
       front_path: paths.front,
@@ -117,7 +126,6 @@ export default function AccountPage({ data, onDone }: { data: AppData; onDone: (
     const { error: dbErr } = existing.data
       ? await supabase.from('kyc_submissions').update(payload).eq('id', existing.data.id)
       : await supabase.from('kyc_submissions').insert({ ...payload, user_id: userId });
-
     setUploading(false);
     if (dbErr) {
       toast('تعذر حفظ الطلب، جرّب مرة أخرى', 'error');
@@ -126,6 +134,7 @@ export default function AccountPage({ data, onDone }: { data: AppData; onDone: (
     for (const field of UPLOAD_FIELDS) {
       if (inputs.current[field]) inputs.current[field]!.value = '';
     }
+    setPreviews({});
     toast('تم رفع الملفات وإرسالها للمراجعة');
     onDone();
   };
@@ -185,18 +194,15 @@ export default function AccountPage({ data, onDone }: { data: AppData; onDone: (
           <UserRound size={16} className="text-gold" />
           بياناتي
         </b>
-
         <label className="label">الاسم</label>
         <input className="inp" placeholder="اكتب اسمك" value={name} onChange={(e) => setName(e.target.value)} />
         <button onClick={saveName} disabled={savingName} className="btn btn-green mt-2" style={{ padding: '9px' }}>
           {savingName ? 'جارٍ الحفظ...' : 'حفظ الاسم'}
         </button>
-
         <label className="label flex items-center gap-1.5">
           <Phone size={12} /> رقم الهاتف
         </label>
         <input className="inp" dir="ltr" value={data.profile?.phone ?? ''} disabled />
-
         <label className="label flex items-center gap-1.5">
           <Mail size={12} /> البريد الإلكتروني
         </label>
@@ -212,9 +218,7 @@ export default function AccountPage({ data, onDone }: { data: AppData; onDone: (
           ارفع صورة بطاقتك الشخصية (الوجه الأمامي والخلفي) وصورة لوجهك وأنت تحمل
           البطاقة. تُعامل ملفاتك بسرية تامة ولا يطّلع عليها إلا الإدارة.
         </p>
-
         {statusView()}
-
         {kyc !== 'approved' && kyc !== 'pending' && (
           <div className="mt-4 space-y-3">
             {UPLOAD_FIELDS.map((field) => (
@@ -223,22 +227,32 @@ export default function AccountPage({ data, onDone }: { data: AppData; onDone: (
                   <Camera size={14} className="text-gold" />
                   {FIELD_LABEL[field]} *
                 </div>
+                {previews[field] && <img src={previews[field]} alt={FIELD_LABEL[field]} className="mt-2 w-full rounded-lg" style={{ maxHeight: 200, objectFit: 'cover' }} />}
                 <input
                   ref={(el) => {
                     inputs.current[field] = el;
                   }}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="inp mt-2 text-[11px]"
+                  accept="image/*"
+                  hidden
+                  onChange={(e) => onPick(field, e.target.files?.[0])}
                 />
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  hidden
+                  onChange={(e) => onPick(field, e.target.files?.[0])}
+                  id={`cam-${field}`}
+                />
+                <div className="flex gap-2 mt-2">
+                  <button type="button" className="btn btn-gold flex-1" style={{ padding: '9px', fontSize: 12 }} onClick={() => inputs.current[field]?.click()}>رفع من الملفات</button>
+                  <button type="button" className="btn btn-green flex-1" style={{ padding: '9px', fontSize: 12 }} onClick={() => document.getElementById(`cam-${field}`)?.click()}>فتح الكاميرا</button>
+                </div>
+                <p className="text-[10px] text-gray-500 mt-1 text-center">{previews[field] ? 'تم اختيار الصورة ✓' : 'لم يتم اختيار صورة بعد'}</p>
               </div>
             ))}
-
-            <button
-              onClick={uploadAll}
-              disabled={uploading}
-              className="btn btn-gold w-full mt-2"
-            >
+            <button onClick={uploadAll} disabled={uploading} className="btn btn-gold w-full mt-2">
               <span className="inline-flex items-center gap-2 justify-center">
                 <Upload size={15} />
                 {uploading ? 'جارٍ رفع الملفات...' : 'رفع كل الملفات وإرسال الطلب'}
@@ -268,13 +282,7 @@ export default function AccountPage({ data, onDone }: { data: AppData; onDone: (
         ) : (
           <div className="mt-3">
             <label className="label">البريد الإلكتروني المسجّل</label>
-            <input
-              className="inp"
-              type="email"
-              dir="ltr"
-              value={resetEmail}
-              onChange={(e) => setResetEmail(e.target.value)}
-            />
+            <input className="inp" type="email" dir="ltr" value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} />
             <button onClick={sendReset} disabled={busyReset} className="btn btn-green mt-3">
               {busyReset ? 'جارٍ الإرسال...' : 'إرسال الرمز'}
             </button>
