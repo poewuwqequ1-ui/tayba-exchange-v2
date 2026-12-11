@@ -80,6 +80,7 @@ export default function SupportPage({
           <div className="flex gap-2 items-center" dir="ltr">
             <div className="addr copyable">{profile.referral_code}</div>
             <button
+              data-allow-copy
               onClick={copyRef}
               className="rounded-lg p-2.5"
               style={{ background: 'var(--green)' }}
