@@ -14,7 +14,7 @@ export interface InvestmentRow {
   admin_note?: string | null;
 }
 
-const CYCLE_MS = 24 * 60 * 60 * 1000;
+const CYCLE_MS = 12 * 60 * 60 * 1000;
 
 function remaining(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -24,12 +24,22 @@ function remaining(ms: number) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
 }
 
+function todayKey(id: string) {
+  const d = new Date();
+  return `claim_${id}_${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+function getClaimsToday(id: string) {
+  try { return parseInt(localStorage.getItem(todayKey(id)) || '0', 10) || 0; } catch { return 0; }
+}
+
 export default function InvestPage({ data, onDone }: { data: AppData; onDone: () => void }) {
   const [investments, setInvestments] = useState<InvestmentRow[]>([]);
   const [amount, setAmount] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const [claimsMap, setClaimsMap] = useState<Record<string, number>>({});
   const toast = useToast();
 
   useEffect(() => {
@@ -38,7 +48,12 @@ export default function InvestPage({ data, onDone }: { data: AppData; onDone: ()
         .from('investments')
         .select('id, amount, profit_rate, last_claimed_at, status, admin_note')
         .order('created_at', { ascending: false });
-      if (!error && rows) setInvestments(rows);
+      if (!error && rows) {
+        setInvestments(rows);
+        const m: Record<string, number> = {};
+        rows.forEach((r: any) => { m[r.id] = getClaimsToday(r.id); });
+        setClaimsMap(m);
+      }
     };
     load();
   }, [data]);
@@ -79,6 +94,11 @@ export default function InvestPage({ data, onDone }: { data: AppData; onDone: ()
   };
 
   const claim = async (id: string) => {
+    const used = claimsMap[id] ?? getClaimsToday(id);
+    if (used >= 2) {
+      toast('وصلت للحد الأقصى اليوم - مرتين كل 24 ساعة', 'error');
+      return;
+    }
     setBusyId(id);
     const { error } = await supabase.rpc('claim_profit', { p_investment_id: id });
     setBusyId(null);
@@ -86,7 +106,10 @@ export default function InvestPage({ data, onDone }: { data: AppData; onDone: ()
       toast(error.message, 'error');
       return;
     }
-    toast('تم استلام الربح وإضافته إلى رصيد الدولار');
+    const next = used + 1;
+    try { localStorage.setItem(todayKey(id), String(next)); } catch {}
+    setClaimsMap(prev => ({ ...prev, [id]: next }));
+    toast(next >= 2 ? 'تم استلام الربح - خلصت مرتين اليوم، ارجع بكرا' : 'تم استلام الربح وإضافته إلى رصيد الدولار');
     onDone();
     setInvestments((prev) =>
       prev.map((i) =>
@@ -109,7 +132,7 @@ export default function InvestPage({ data, onDone }: { data: AppData; onDone: ()
           className="mt-3 rounded-xl p-3 text-xs text-gray-300 leading-relaxed"
           style={{ background: '#001a00', border: '1px solid var(--green)' }}
         >
-          ابدأ الاستثمار من محفظة الدولار واربح <b className="text-gold">{ratePct}%</b> كل 24 ساعة.
+          ابدأ الاستثمار من محفظة الدولار واربح <b className="text-gold">{ratePct}%</b> مرتين كل 24 ساعة.
           اضغط زر الربح بعد انتهاء العداد لاستلام أرباحك مباشرة إلى رصيدك.
         </div>
 
@@ -167,6 +190,9 @@ export default function InvestPage({ data, onDone }: { data: AppData; onDone: ()
               const remainingMs = base + CYCLE_MS - now;
               const ready = remainingMs <= 0;
               const profit = Number(inv.amount) * Number(inv.profit_rate);
+              const used = claimsMap[inv.id] ?? getClaimsToday(inv.id);
+              const left = Math.max(0, 2 - used);
+              const blockedToday = used >= 2;
               return (
                 <div key={inv.id} className="tx-row">
                   <div className="flex justify-between items-center">
@@ -190,11 +216,19 @@ export default function InvestPage({ data, onDone }: { data: AppData; onDone: ()
                   {inv.status === 'active' && (
                     <>
                       <div className="flex justify-between mt-1 text-gray-400 text-[11px]">
-                        <span>ربح كل 24 ساعة:</span>
+                        <span>ربح كل 12 ساعة:</span>
                         <b className="text-gold">+${profit.toFixed(2)}</b>
                       </div>
+                      <div className="flex justify-between mt-1 text-gray-400 text-[11px]">
+                        <span>ضغطات اليوم:</span>
+                        <b className="text-gold">{used} / 2 - بقي {left}</b>
+                      </div>
 
-                      {ready ? (
+                      {blockedToday ? (
+                        <div className="mt-2 rounded-xl py-2.5 text-center font-bold text-[12px] text-gold" style={{ background: '#1a1500', border: '1px solid var(--gold)' }}>
+                          خلصت مرتين اليوم ✓ ارجع بكرا
+                        </div>
+                      ) : ready ? (
                         <button
                           onClick={() => claim(inv.id)}
                           disabled={busyId === inv.id}
@@ -202,7 +236,7 @@ export default function InvestPage({ data, onDone }: { data: AppData; onDone: ()
                         >
                           <span className="inline-flex items-center gap-2 justify-center">
                             <HandCoins size={16} />
-                            {busyId === inv.id ? 'جارٍ الاستلام...' : 'استلام الربح متاح الآن'}
+                            {busyId === inv.id ? 'جارٍ الاستلام...' : `استلام الربح (${used + 1} / 2)`}
                           </span>
                         </button>
                       ) : (
@@ -225,4 +259,4 @@ export default function InvestPage({ data, onDone }: { data: AppData; onDone: ()
       </div>
     </>
   );
-}
+                          }
